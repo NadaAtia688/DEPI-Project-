@@ -1,0 +1,285 @@
+DAX MEASURES : مشروع UK Train (Fact_Railway)
+=============================================
+
+=========================================================
+القسم ١ : الجدول 'Operational & Flow Measures'  (٢٥ مقياس جديد)
+=========================================================
+
+// كارت KPI : رحلات وقت الذروة
+Peak Rides = CALCULATE([Total Rides], Fact_Railway[Time Period] IN {"Morning Peak", "Afternoon Peak"})
+
+// كارت KPI : رحلات برّه وقت الذروة
+Off-Peak Rides = CALCULATE([Total Rides], Fact_Railway[Time Period] = "Off-Peak")
+
+// كارت KPI : رحلات السبت والأحد
+Weekend Rides = CALCULATE([Total Rides], FILTER(Fact_Railway, WEEKDAY(Fact_Railway[Date of Journey], 2) >= 6))
+
+// دونات : نصيب الويك إند من إجمالي الرحلات
+Weekend Share % = DIVIDE([Weekend Rides], [Total Rides])
+
+// كارت KPI : رحلات أيام الأسبوع
+Weekday Rides = CALCULATE([Total Rides], FILTER(Fact_Railway, WEEKDAY(Fact_Railway[Date of Journey], 2) <= 5))
+
+// كارت KPI : متوسط الرحلات في اليوم
+Avg Rides per Day = DIVIDE([Total Rides], DISTINCTCOUNT(Fact_Railway[Date of Journey]))
+
+// كارت : أكتر يوم زحمة (تاريخ)
+Busiest Journey Date = MAXX(TOPN(1, VALUES(Fact_Railway[Date of Journey]), [Total Rides], DESC), Fact_Railway[Date of Journey])
+
+// كارت KPI : عدد رحلات أنشط يوم
+Busiest Day Rides = MAXX(VALUES(Fact_Railway[Date of Journey]), [Total Rides])
+
+// كارت : أنشط ساعة (من ٠ لـ٢٣)
+Busiest Departure Hour = MAXX(TOPN(1, VALUES(Fact_Railway[Departure Hour]), [Total Rides], DESC), Fact_Railway[Departure Hour])
+
+// كارت KPI : عدد رحلات أنشط ساعة
+Busiest Hour Rides = MAXX(VALUES(Fact_Railway[Departure Hour]), [Total Rides])
+
+// كارت KPI : عدد محطات القيام
+Stations Served = DISTINCTCOUNT(Fact_Railway[Departure Station])
+
+// كارت : أنشط خط
+Busiest Route = MAXX(TOPN(1, VALUES(Fact_Railway[Route]), [Total Rides], DESC), Fact_Railway[Route])
+
+// كارت KPI : رحلات أنشط خط
+Busiest Route Rides = MAXX(VALUES(Fact_Railway[Route]), [Total Rides])
+
+// كارت KPI : رحلات أعلى ١٠ خطوط
+Top 10 Routes Rides = SUMX(TOPN(10, VALUES(Fact_Railway[Route]), [Total Rides], DESC), [Total Rides])
+
+// كارت KPI : نسبة أعلى ١٠ خطوط من الإجمالي
+Top 10 Routes Share % = DIVIDE([Top 10 Routes Rides], [Total Rides])
+
+// كارت KPI : عدد الرحلات المتأخرة
+Delayed Rides = CALCULATE([Total Rides], Fact_Railway[Journey Status] = "Delayed")
+
+// كارت KPI : عدد الرحلات الملغية
+Cancelled Rides = CALCULATE([Total Rides], Fact_Railway[Journey Status] = "Cancelled")
+
+// كارت KPI : نسبة التأخير
+Delayed Rate % = DIVIDE([Delayed Rides], [Total Rides])
+
+// كارت KPI : نسبة الإلغاء
+Cancelled Rate % = DIVIDE([Cancelled Rides], [Total Rides])
+
+// كارت KPI : متوسط أيام الحجز المسبق
+Avg Booking Lead Time = AVERAGE(Fact_Railway[Booking Lead Time (Days)])
+
+// دونات : نسبة الحجز في نفس اليوم
+Same-Day Booking % = DIVIDE(CALCULATE([Total Rides], Fact_Railway[Booking Lead Time (Days)] = 0), [Total Rides])
+
+// دونات : نسبة اللي حجزوا قبل أسبوع أو أكتر
+Booked a Week Ahead % = DIVIDE(CALCULATE([Total Rides], Fact_Railway[Booking Lead Time (Days)] >= 7), [Total Rides])
+
+// كارت KPI : رحلات آخر شهر في الداتا
+Latest Month Rides = CALCULATE([Total Rides], FILTER(ALL(Fact_Railway[Date of Journey]), EOMONTH(Fact_Railway[Date of Journey], 0) = EOMONTH(CALCULATE(MAX(Fact_Railway[Date of Journey]), ALL(Fact_Railway)), 0)))
+
+// كارت KPI : رحلات الشهر اللي قبله
+Previous Month Rides = CALCULATE([Total Rides], FILTER(ALL(Fact_Railway[Date of Journey]), EOMONTH(Fact_Railway[Date of Journey], 0) = EOMONTH(CALCULATE(MAX(Fact_Railway[Date of Journey]), ALL(Fact_Railway)), -1)))
+
+// كارت KPI : نسبة التغيّر الشهري في الرحلات
+Rides MoM Change % = DIVIDE([Latest Month Rides] - [Previous Month Rides], [Previous Month Rides])
+
+
+=========================================================
+القسم ٢ : الجدول 'Delay Analysis Measures'  (٣٠ مقياس)
+=========================================================
+
+// كارت KPI : إجمالي دقايق التأخير
+Total Delay Minutes = CALCULATE(SUM(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed")
+
+// كارت KPI : متوسط التأخير للرحلة المتأخرة
+Avg Delay Minutes = CALCULATE(AVERAGE(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed")
+
+// كارت KPI : وسيط التأخير
+Median Delay Minutes = CALCULATE(MEDIAN(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed")
+
+// كارت KPI : أقصى تأخير
+Max Delay Minutes = CALCULATE(MAX(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed")
+
+// كارت KPI : دقايق تأخير لكل ١٠٠٠ رحلة
+Delay Minutes per 1000 Rides = DIVIDE([Total Delay Minutes], [Total Rides]) * 1000
+
+// كارت KPI : عدد التأخيرات أكتر من ساعة
+Severe Delays = CALCULATE([Total Rides], Fact_Railway[Journey Status] = "Delayed", Fact_Railway[Delay Minutes] > 60)
+
+// كارت KPI : نسبة التأخيرات أكتر من ساعة
+Severe Delay % = DIVIDE([Severe Delays], [Delayed Rides])
+
+// بار : عدد التأخيرات من ١٥ لـ٦٠ دقيقة
+Delays 15 to 60 Minutes = CALCULATE([Total Rides], Fact_Railway[Journey Status] = "Delayed", Fact_Railway[Delay Minutes] >= 15, Fact_Railway[Delay Minutes] <= 60)
+
+// بار : عدد التأخيرات أقل من ١٥ دقيقة
+Delays Under 15 Minutes = CALCULATE([Total Rides], Fact_Railway[Journey Status] = "Delayed", Fact_Railway[Delay Minutes] < 15)
+
+// كارت KPI : دقايق تأخير سببها الجو
+Weather Delay Minutes = CALCULATE(SUM(Fact_Railway[Delay Minutes]), Fact_Railway[Reason for Delay] = "Weather")
+
+// كارت KPI : دقايق تأخير سببها عطل الإشارات
+Signal Failure Delay Minutes = CALCULATE(SUM(Fact_Railway[Delay Minutes]), Fact_Railway[Reason for Delay] = "Signal Failure")
+
+// كارت KPI : دقايق تأخير سببها نقص العمالة
+Staffing Delay Minutes = CALCULATE(SUM(Fact_Railway[Delay Minutes]), Fact_Railway[Reason for Delay] = "Staffing")
+
+// كارت KPI : دقايق تأخير سببها مشكلة فنية
+Technical Issue Delay Minutes = CALCULATE(SUM(Fact_Railway[Delay Minutes]), Fact_Railway[Reason for Delay] = "Technical Issue")
+
+// كارت KPI : دقايق تأخير سببها الزحمة
+Traffic Delay Minutes = CALCULATE(SUM(Fact_Railway[Delay Minutes]), Fact_Railway[Reason for Delay] = "Traffic")
+
+// كارت : أعلى سبب للتأخير
+Top Delay Reason = MAXX(TOPN(1, VALUES(Fact_Railway[Reason for Delay]), [Total Delay Minutes], DESC), Fact_Railway[Reason for Delay])
+
+// كارت KPI : دقايق أعلى سبب تأخير
+Top Delay Reason Minutes = MAXX(VALUES(Fact_Railway[Reason for Delay]), [Total Delay Minutes])
+
+// كارت KPI : متوسط التأخير في ذروة الصبح
+Avg Delay Morning Peak = CALCULATE(AVERAGE(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed", Fact_Railway[Time Period] = "Morning Peak")
+
+// كارت KPI : متوسط التأخير في ذروة العصر
+Avg Delay Afternoon Peak = CALCULATE(AVERAGE(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed", Fact_Railway[Time Period] = "Afternoon Peak")
+
+// كارت KPI : متوسط التأخير برّه الذروة
+Avg Delay Off-Peak = CALCULATE(AVERAGE(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed", Fact_Railway[Time Period] = "Off-Peak")
+
+// كارت KPI : متوسط تأخير الدرجة الأولى
+Avg Delay First Class = CALCULATE(AVERAGE(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed", Fact_Railway[Ticket Class] = "First Class")
+
+// كارت KPI : متوسط تأخير الدرجة العادية
+Avg Delay Standard = CALCULATE(AVERAGE(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed", Fact_Railway[Ticket Class] = "Standard")
+
+// كارت KPI : متوسط التأخير في الويك إند
+Avg Delay Weekend = CALCULATE(AVERAGE(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed", FILTER(Fact_Railway, WEEKDAY(Fact_Railway[Date of Journey], 2) >= 6))
+
+// كارت KPI : متوسط التأخير في أيام الأسبوع
+Avg Delay Weekday = CALCULATE(AVERAGE(Fact_Railway[Delay Minutes]), Fact_Railway[Journey Status] = "Delayed", FILTER(Fact_Railway, WEEKDAY(Fact_Railway[Date of Journey], 2) <= 5))
+
+// كارت : أسوأ خط في التأخير
+Worst Route = MAXX(TOPN(1, VALUES(Fact_Railway[Route]), [Total Delay Minutes], DESC), Fact_Railway[Route])
+
+// كارت KPI : دقايق تأخير أسوأ خط
+Worst Route Delay Minutes = MAXX(VALUES(Fact_Railway[Route]), [Total Delay Minutes])
+
+// كارت KPI : دقايق تأخير أسوأ محطة
+Worst Station Delay Minutes = MAXX(VALUES(Fact_Railway[Departure Station]), [Total Delay Minutes])
+
+// كارت KPI : دقايق تأخير أسوأ شهر
+Worst Month Delay Minutes = MAXX(VALUES(Fact_Railway[Date of Journey]), CALCULATE([Total Delay Minutes], FILTER(ALL(Fact_Railway[Date of Journey]), EOMONTH(Fact_Railway[Date of Journey], 0) = EOMONTH(MAX(Fact_Railway[Date of Journey]), 0))))
+
+// كارت KPI : عدد طلبات الاسترداد
+Refund Requests = CALCULATE([Total Rides], Fact_Railway[Refund Request] = "Yes")
+
+// كارت KPI : نسبة طلبات الاسترداد
+Refund Rate % = DIVIDE([Refund Requests], [Total Rides])
+
+// كارت KPI : مبلغ الاسترداد
+Refund Amount = CALCULATE(SUM(Fact_Railway[Price]), Fact_Railway[Refund Request] = "Yes")
+
+
+=========================================================
+القسم ٣ : الجدول 'Sales Overview Measures'  (٣٤ مقياس)
+=========================================================
+
+// كارت KPI : إجمالي الإيراد
+Total Revenue = SUM(Fact_Railway[Price])
+
+// كارت KPI : متوسط سعر التذكرة
+Avg Ticket Price = AVERAGE(Fact_Railway[Price])
+
+// كارت KPI : وسيط سعر التذكرة
+Median Ticket Price = MEDIAN(Fact_Railway[Price])
+
+// كارت KPI : الإيراد لكل رحلة
+Revenue per Ride = DIVIDE([Total Revenue], [Total Rides])
+
+// كارت KPI : الإيراد في اليوم
+Revenue per Day = DIVIDE([Total Revenue], DISTINCTCOUNT(Fact_Railway[Date of Journey]))
+
+// بار : إيراد الدرجة الأولى
+First Class Revenue = CALCULATE([Total Revenue], Fact_Railway[Ticket Class] = "First Class")
+
+// كارت KPI : نصيب الدرجة الأولى من الإيراد
+First Class Revenue % = DIVIDE([First Class Revenue], [Total Revenue])
+
+// كارت KPI : نصيب الدرجة الأولى من الرحلات
+First Class Journey % = DIVIDE(CALCULATE([Total Rides], Fact_Railway[Ticket Class] = "First Class"), [Total Rides])
+
+// كارت KPI : مؤشر علاوة الدرجة الأولى (فوق ١ = علاوة)
+First Class Premium Index = DIVIDE([First Class Revenue %], [First Class Journey %])
+
+// بار : إيراد حاملي Adult Railcard
+Adult Railcard Revenue = CALCULATE([Total Revenue], Fact_Railway[Railcard] = "Adult")
+
+// بار : إيراد حاملي Disabled Railcard
+Disabled Railcard Revenue = CALCULATE([Total Revenue], Fact_Railway[Railcard] = "Disabled")
+
+// بار : إيراد حاملي Senior Railcard
+Senior Railcard Revenue = CALCULATE([Total Revenue], Fact_Railway[Railcard] = "Senior")
+
+// بار : إيراد اللي معاهمش Railcard
+No Railcard Revenue = CALCULATE([Total Revenue], Fact_Railway[Railcard] = "None")
+
+// كارت KPI : إيراد وقت الذروة
+Peak Revenue = CALCULATE([Total Revenue], Fact_Railway[Time Period] IN {"Morning Peak", "Afternoon Peak"})
+
+// كارت KPI : إيراد برّه وقت الذروة
+Off-Peak Revenue = CALCULATE([Total Revenue], Fact_Railway[Time Period] = "Off-Peak")
+
+// دونات : نصيب الذروة من الإيراد
+Peak Revenue % = DIVIDE([Peak Revenue], [Total Revenue])
+
+// بار : إيراد الشراء في الصبح
+Morning Purchase Revenue = CALCULATE([Total Revenue], Fact_Railway[Purchase Period] = "Morning")
+
+// بار : إيراد الشراء بعد الضهر
+Afternoon Purchase Revenue = CALCULATE([Total Revenue], Fact_Railway[Purchase Period] = "Afternoon")
+
+// بار : إيراد الشراء في المسا
+Evening Purchase Revenue = CALCULATE([Total Revenue], Fact_Railway[Purchase Period] = "Evening")
+
+// بار : إيراد الشراء بالليل
+Night Purchase Revenue = CALCULATE([Total Revenue], Fact_Railway[Purchase Period] = "Night")
+
+// كارت KPI : إيراد الحجز الأونلاين
+Online Revenue = CALCULATE([Total Revenue], Fact_Railway[Purchase Type] = "Online")
+
+// كارت KPI : إيراد الحجز من المحطة
+Station Revenue = CALCULATE([Total Revenue], Fact_Railway[Purchase Type] = "Station")
+
+// دونات : نصيب الأونلاين من الإيراد
+Online Revenue % = DIVIDE([Online Revenue], [Total Revenue])
+
+// بار : إيراد الدفع بالكريدت كارد
+Credit Card Revenue = CALCULATE([Total Revenue], Fact_Railway[Payment Method] = "Credit Card")
+
+// بار : إيراد الدفع بالكونتاكتليس
+Contactless Revenue = CALCULATE([Total Revenue], Fact_Railway[Payment Method] = "Contactless")
+
+// بار : إيراد الدفع بالديبت كارد
+Debit Card Revenue = CALCULATE([Total Revenue], Fact_Railway[Payment Method] = "Debit Card")
+
+// بار : إيراد التذاكر أقل من ١٠
+Revenue Under 10 = CALCULATE([Total Revenue], Fact_Railway[Price] < 10)
+
+// بار : إيراد التذاكر من ١٠ لأقل من ٢٥
+Revenue 10 to 25 = CALCULATE([Total Revenue], Fact_Railway[Price] >= 10, Fact_Railway[Price] < 25)
+
+// بار : إيراد التذاكر من ٢٥ لأقل من ٥٠
+Revenue 25 to 50 = CALCULATE([Total Revenue], Fact_Railway[Price] >= 25, Fact_Railway[Price] < 50)
+
+// بار : إيراد التذاكر ٥٠ وأكتر
+Revenue Over 50 = CALCULATE([Total Revenue], Fact_Railway[Price] >= 50)
+
+// كارت KPI : صافي الإيراد بعد الاسترداد
+Net Revenue = [Total Revenue] - [Refund Amount]
+
+// كارت KPI : إيراد آخر شهر في الداتا
+Latest Month Revenue = CALCULATE([Total Revenue], FILTER(ALL(Fact_Railway[Date of Journey]), EOMONTH(Fact_Railway[Date of Journey], 0) = EOMONTH(CALCULATE(MAX(Fact_Railway[Date of Journey]), ALL(Fact_Railway)), 0)))
+
+// كارت KPI : إيراد الشهر اللي قبله
+Previous Month Revenue = CALCULATE([Total Revenue], FILTER(ALL(Fact_Railway[Date of Journey]), EOMONTH(Fact_Railway[Date of Journey], 0) = EOMONTH(CALCULATE(MAX(Fact_Railway[Date of Journey]), ALL(Fact_Railway)), -1)))
+
+// كارت KPI : نسبة نمو الإيراد الشهري
+Revenue MoM Change % = DIVIDE([Latest Month Revenue] - [Previous Month Revenue], [Previous Month Revenue])
+
+
